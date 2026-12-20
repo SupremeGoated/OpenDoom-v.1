@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="OPEN DOOM" Language="1033" Version="3.0.2" Manufacturer="Abdullah"
+           UpgradeCode="7C1D2E40-5A6B-4C8D-9E0F-1A2B3C4D5E6F">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" Description="OPEN DOOM offline AI agent" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of OPEN DOOM is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="INSTALLFOLDER" Name="OpenDOOM">
+          <Directory Id="ENGINEDIR" Name="engine" />
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+      <Directory Id="DesktopFolder" />
+    </Directory>
+
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="CliExe" Guid="*">
+        <File Id="DoomExe" Source="$(var.BinDir)\doom.exe" KeyPath="yes" />
+        <Environment Id="DoomPath" Name="PATH" Value="[INSTALLFOLDER]" Part="last" Action="set" System="no" Permanent="no" />
+      </Component>
+      <Component Id="GuiExe" Guid="*">
+        <File Id="DoomGuiExe" Source="$(var.BinDir)\doom-gui.exe" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="ProgramMenuFolder">
+      <Component Id="StartShortcut" Guid="*">
+        <Shortcut Id="StartMenuShortcut" Name="OPEN DOOM" Target="[INSTALLFOLDER]doom-gui.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\OpenDOOM" Name="startmenu" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+    <DirectoryRef Id="DesktopFolder">
+      <Component Id="DesktopShortcut" Guid="*">
+        <Shortcut Id="DesktopShortcutLnk" Name="OPEN DOOM" Target="[INSTALLFOLDER]doom-gui.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\OpenDOOM" Name="desktop" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="Main" Title="OPEN DOOM" Level="1">
+      <ComponentRef Id="CliExe" />
+      <ComponentRef Id="GuiExe" />
+      <ComponentRef Id="StartShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+      <ComponentGroupRef Id="EngineComponents" />
+    </Feature>
+  </Product>
+</Wix>

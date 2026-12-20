@@ -1,0 +1,46 @@
+[package]
+name = "open-doom"
+version = "3.0.2"
+edition = "2021"
+autobins = false
+
+[lib]
+name = "open_doom"
+path = "src/lib.rs"
+
+[[bin]]
+name = "doom"          # terminal command: CLI
+path = "src/bin/doom-cli.rs"
+
+[[bin]]
+name = "doom-gui"      # the application (Start Menu / app menu)
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.26", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+ureq = { version = "2", features = ["json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zip = { version = "0.6", default-features = false, features = ["deflate"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+
+[package.metadata.deb]
+name = "open-doom"
+maintainer = "Abdullah <NAME@users.noreply.github.com>"
+copyright = "2026, Abdullah"
+section = "utils"
+priority = "optional"
+depends = "$auto, libxkbcommon0, libgl1"
+extended-description = "OPEN DOOM: offline AI desktop agent in Rust (GUI + CLI (`doom` = CLI, `doom-gui` = app)) with a bundled llama.cpp engine."
+assets = [
+  ["target/release/doom", "usr/bin/", "755"],
+  ["target/release/doom-gui", "usr/bin/", "755"],
+  ["engine/*", "usr/lib/open-doom/engine/", "755"],
+  ["packaging/open-doom.desktop", "usr/share/applications/", "644"],
+  ["assets/open-doom.png", "usr/share/pixmaps/", "644"],
+]

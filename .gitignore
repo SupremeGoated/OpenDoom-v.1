@@ -1,0 +1,35 @@
+# Rust build artifacts
+doom/target/
+**/target/
+
+# Large local models & downloaded engine binaries
+*.gguf
+*.bin
+*.part
+doom/engine/
+engine/*
+!engine/README.md
+!engine/models/
+engine/models/*
+!engine/models/.gitkeep
+
+# Packaged installers / binaries
+*.deb
+*.AppImage
+*.msi
+*.exe
+*.zip
+*.tar.gz
+appimagetool
+AppDir/
+dist/
+pkg/
+tmp/
+doom/wix/obj/
+doom/wix/engine.wxs
+
+# OS / Editor noise
+.DS_Store
+Thumbs.db
+*.swp
+*~

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=OPEN DOOM
+Comment=Offline AI agent
+Exec=doom-gui
+Icon=open-doom
+Terminal=false
+Type=Application
+Categories=Utility;

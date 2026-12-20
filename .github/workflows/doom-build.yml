@@ -1,0 +1,159 @@
+name: DOOM Build (exe, msi, deb, AppImage)
+
+on:
+  push:
+    branches: [main, master]
+    paths: ["doom/**", ".github/workflows/doom-build.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: doom
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test core and persistence
+        run: cargo test --locked
+      - name: Build doom.exe (CLI) and doom-gui.exe (app)
+        run: cargo build --release --locked
+      - name: Fetch llama.cpp engine
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; "User-Agent" = "OpenDOOM-CI" }
+          $rels = Invoke-RestMethod "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=20" -Headers $headers
+          $a = $null
+          foreach ($rel in $rels) {
+            $a = $rel.assets | Where-Object { $_.name -match '^llama-.*-bin-win-cpu-x64\.zip$' } | Select-Object -First 1
+            if ($a) { break }
+          }
+          if (-not $a) { throw "No llama.cpp Windows CPU release asset found" }
+          Write-Host "engine: $($a.browser_download_url)"
+          Invoke-WebRequest $a.browser_download_url -OutFile e.zip
+          Expand-Archive e.zip -DestinationPath tmp
+          New-Item -ItemType Directory -Force engine | Out-Null
+          Get-ChildItem tmp -Recurse -File | Copy-Item -Destination engine
+          if (-not (Test-Path engine/llama-server.exe)) { throw "llama-server.exe missing" }
+      - name: Portable zip (exe + engine)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force pkg | Out-Null
+          Copy-Item target/release/doom.exe pkg/
+          Copy-Item target/release/doom-gui.exe pkg/
+          Copy-Item engine pkg/engine -Recurse
+          Compress-Archive -Path pkg/* -DestinationPath doom-windows-portable.zip
+      - name: Build MSI (WiX 3)
+        shell: pwsh
+        run: |
+          $wix = $env:WIX
+          if (-not $wix -or -not (Test-Path "$wix\bin\heat.exe")) {
+            choco install wixtoolset -y --no-progress
+            $wix = "C:\Program Files (x86)\WiX Toolset v3.14\"
+          }
+          $bin = Join-Path $wix "bin"
+          New-Item -ItemType Directory -Force wix\obj | Out-Null
+          & "$bin\heat.exe" dir engine -cg EngineComponents -dr ENGINEDIR -srd -gg -sfrag -var var.EngineDir -out wix\engine.wxs
+          & "$bin\candle.exe" -nologo -arch x64 -dEngineDir=engine -dBinDir=target\release -out wix\obj\ wix\main.wxs wix\engine.wxs
+          & "$bin\light.exe" -nologo -sval -out OPEN-DOOM-windows-x64.msi wix\obj\main.wixobj wix\obj\engine.wixobj
+          if (-not (Test-Path OPEN-DOOM-windows-x64.msi)) { throw "MSI not created" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: doom-windows
+          path: |
+            doom/target/release/doom.exe
+            doom/target/release/doom-gui.exe
+            doom/doom-windows-portable.zip
+            doom/OPEN-DOOM-windows-x64.msi
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libgl1-mesa-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libwayland-dev pkg-config jq
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Fetch llama.cpp engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          url=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "User-Agent: OpenDOOM-CI" \
+            "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=20" \
+            | jq -r '[.[].assets[] | select(.name | test("^llama-.*-bin-ubuntu-x64\\.(tar\\.gz|zip)$")) | .browser_download_url] | first // empty')
+          if [ -z "$url" ]; then
+            echo "ERROR: No llama.cpp Linux x64 release asset found" >&2
+            exit 1
+          fi
+          echo "engine: $url"
+          mkdir -p tmp engine
+          curl -fL "$url" -o e.pkg
+          case "$url" in *.zip) unzip -q e.pkg -d tmp;; *) tar -xzf e.pkg -C tmp;; esac
+          find tmp \( -type f -o -type l \) -exec cp -a {} engine/ \;
+          chmod +x engine/llama-server
+          test -f engine/llama-server
+      - name: Test core and persistence
+        run: cargo test --locked
+      - name: Build binaries + .deb
+        run: |
+          cargo install cargo-deb --locked
+          cargo build --release --locked
+          cargo deb --no-build
+          cp target/debian/*.deb open-doom_amd64.deb
+          cp target/release/doom doom-linux
+          cp target/release/doom-gui doom-gui-linux
+      - name: Build AppImage
+        run: |
+          mkdir -p AppDir/usr/bin AppDir/usr/lib/open-doom
+          cp target/release/doom target/release/doom-gui AppDir/usr/bin/
+          cp -a engine AppDir/usr/lib/open-doom/engine
+          cp packaging/AppRun AppDir/AppRun && chmod +x AppDir/AppRun
+          cp packaging/open-doom.desktop AppDir/open-doom.desktop
+          cp assets/open-doom.png AppDir/open-doom.png
+          curl -L -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir OPEN-DOOM-x86_64.AppImage
+          test -f OPEN-DOOM-x86_64.AppImage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: doom-linux
+          path: |
+            doom/open-doom_amd64.deb
+            doom/OPEN-DOOM-x86_64.AppImage
+            doom/doom-linux
+            doom/doom-gui-linux
+
+  release:
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: find dist -type f
+      - name: Publish rolling release "doom-latest"
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: doom-latest
+          name: OPEN DOOM (latest build)
+          make_latest: "false"
+          overwrite_files: true
+          files: |
+            dist/**/doom.exe
+            dist/**/doom-gui.exe
+            dist/**/doom-windows-portable.zip
+            dist/**/OPEN-DOOM-windows-x64.msi
+            dist/**/open-doom_amd64.deb
+            dist/**/OPEN-DOOM-x86_64.AppImage
+            dist/**/doom-linux
+            dist/**/doom-gui-linux

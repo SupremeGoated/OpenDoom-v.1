@@ -1,0 +1,11 @@
+OPEN DOOM
+Copyright 2026 SupremeGoated / Abdullah
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Attributions:
+- Mode prompts in doom/src/agent.rs (CALM, SHARP, DOOM) are original to OPEN DOOM 3.0.2.
+- Bundles the "Press Start 2P" pixel font (SIL Open Font License 1.1,
+  Copyright 2012 The Press Start 2P Project Authors).
+- Fetches/bundles llama.cpp (https://github.com/ggml-org/llama.cpp, MIT License)
+  at build time or first run.
