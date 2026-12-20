@@ -33,3 +33,4 @@ doom/wix/engine.wxs
 Thumbs.db
 *.swp
 *~
+*.aria2
